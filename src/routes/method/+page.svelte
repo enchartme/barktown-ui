@@ -2,36 +2,32 @@
   import { formatNumber } from '$lib/number-format.js';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
-  import { fetchDiarySummary } from '$lib/diary-summary.js';
+  import { fetchEvidenceSummary } from '$lib/diary-summary.js';
   import { probeEditingAccess } from '$lib/editing-access.js';
   import { isEmbeddedLayout } from '$lib/embed.js';
   import { formatDisturbedTime } from '$lib/report-summary.js';
 
-  let recentSummary = $state({ records: 0, disturbedTimeSec: 0, barks: 0 });
+  let evidenceSummary = $state({ records: 0, recordedTimeBarkingSec: 0, barks: 0, firstDate: null });
   let summaryState = $state('loading');
   let operatorAccess = $state(false);
   const embedded = $derived(isEmbeddedLayout(page.url.searchParams));
 
-  function todayInStockholm() {
-    return new Intl.DateTimeFormat('sv-SE', {
-      timeZone: 'Europe/Stockholm',
+  function formatCountingSince(date) {
+    if (!date) return 'No events yet';
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'UTC',
       year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
+      month: 'long',
+      day: 'numeric',
+    }).format(new Date(`${date}T00:00:00Z`));
   }
 
   onMount(async () => {
-    const endDate = todayInStockholm();
     try {
-      const summary = await fetchDiarySummary({
-        startDate: '2026-08-01',
-        endDate,
-      });
-      recentSummary = summary.totals;
+      evidenceSummary = await fetchEvidenceSummary();
       summaryState = 'ready';
     } catch (error) {
-      console.error('Failed to load recent Barktown summary:', error);
+      console.error('Failed to load Barktown evidence summary:', error);
       summaryState = 'error';
     }
   });
@@ -231,10 +227,10 @@
           alt="Angie adjusting the Barktown field instrument outdoors"
         />
         <dl class="evidence-facts">
-          <div><dt>Barks detected</dt><dd>{summaryState === 'ready' ? formatNumber(recentSummary.barks) : summaryState === 'error' ? 'Unavailable' : 'Loading…'}</dd></div>
-          <div><dt>Time barking</dt><dd>{summaryState === 'ready' ? formatDisturbedTime(recentSummary.disturbedTimeSec) : summaryState === 'error' ? 'Unavailable' : 'Loading…'}</dd></div>
-          <div><dt>Disturbance events</dt><dd>{summaryState === 'ready' ? formatNumber(recentSummary.records) : summaryState === 'error' ? 'Unavailable' : 'Loading…'}</dd></div>
-          <div><dt>Counting since</dt><dd>1 August 2026</dd></div>
+          <div><dt>Barks detected</dt><dd>{summaryState === 'ready' ? formatNumber(evidenceSummary.barks) : summaryState === 'error' ? 'Unavailable' : 'Loading…'}</dd></div>
+          <div><dt>Recorded time barking</dt><dd>{summaryState === 'ready' ? formatDisturbedTime(evidenceSummary.recordedTimeBarkingSec) : summaryState === 'error' ? 'Unavailable' : 'Loading…'}</dd></div>
+          <div><dt>Disturbance events</dt><dd>{summaryState === 'ready' ? formatNumber(evidenceSummary.records) : summaryState === 'error' ? 'Unavailable' : 'Loading…'}</dd></div>
+          <div><dt>Counting since</dt><dd>{summaryState === 'ready' ? formatCountingSince(evidenceSummary.firstDate) : summaryState === 'error' ? 'Unavailable' : 'Loading…'}</dd></div>
         </dl>
       </div>
     </section>
